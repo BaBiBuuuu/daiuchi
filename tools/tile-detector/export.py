@@ -10,7 +10,7 @@ import os
 import coremltools as ct
 import torch
 
-from model import STRIDES, ForApp, TileDetector
+from model import NMS_IOU, STRIDES, ForApp, TileDetector
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
@@ -34,7 +34,7 @@ if __name__ == "__main__":
     shape = list(ml.get_spec().description.output[0].type.multiArrayType.shape)
     assert shape == [1, 5, sum((H // s) * (W // s) for s in STRIDES)], shape
     det = {"file": "detector.mlpackage", "kind": "detector", "inputSize": W, "inputWidth": W, "inputHeight": H,
-           "outputFormat": "raw-xywh", "labels": ["tile"], "source": "自作の検出（白紙から学習）"}
+           "outputFormat": "raw-xywh", "nmsIoU": NMS_IOU, "labels": ["tile"], "source": "自作の検出（白紙から学習）"}
     json.dump({"formatVersion": 1, "name": "自作の検出", "pattern": "own", "note": "検出は自作の型を白紙から学習。",
                "obtained": datetime.date.today().isoformat(),
                "stages": {"detector": det}}, open(os.path.join(a.out, "manifest.json"), "w", encoding="utf-8"),

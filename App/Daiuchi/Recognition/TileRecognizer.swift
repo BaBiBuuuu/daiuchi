@@ -39,6 +39,7 @@ final class TileRecognizer {
     private let clsSize: Int
     private let clsLabels: [String]
     private let numClasses: Int
+    private let nmsIoU: CGFloat
     private let ciContext = CIContext(options: [.cacheIntermediates: false])
 
     /// 検出の自信度の下限
@@ -60,6 +61,7 @@ final class TileRecognizer {
         clsSize = model.manifest.stages["classifier"]?.inputSize ?? 224
         clsLabels = model.manifest.stages["classifier"]?.labels ?? []
         numClasses = model.manifest.stages["detector"]?.labels.count ?? 1
+        nmsIoU = CGFloat(model.manifest.stages["detector"]?.nmsIoU ?? 0.7)
     }
 
     func recognize(_ image: CIImage) throws -> FrameRecognition {
@@ -153,7 +155,7 @@ final class TileRecognizer {
                 let r = toImage(cx - bw / 2, cy - bh / 2, cx + bw / 2, cy + bh / 2)
                 if r.width > 4 && r.height > 4 { cands.append(Box(box: r, score: sc)) }
             }
-            cands = Self.nms(cands, iou: 0.7)
+            cands = Self.nms(cands, iou: nmsIoU)
         } else {
             guard d2 >= 6 else {
                 lastRawInfo = "出力の形が想定外：\(arr.shape)"

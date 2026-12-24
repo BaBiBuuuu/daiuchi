@@ -10,6 +10,8 @@ struct ModelManifest: Codable {
         /// 入力の幅と高さ（省略時は inputSize の正方形）
         var inputWidth: Int?
         var inputHeight: Int?
+        /// 検出：重なりがこの割合を超える枠を、同じ牌とみなして消す（省略時は 0.7）
+        var nmsIoU: Double?
         var labels: [String]
     }
     /// 学習に使った公開データの出典（CC BY 4.0 の表示義務。クレジット画面に出す）

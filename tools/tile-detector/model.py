@@ -91,7 +91,10 @@ class ForApp(nn.Module):
         return torch.cat(out, 2)
 
 
-def nms(boxes, scores, iou=0.7):
+NMS_IOU = 0.5   # これより大きく重なる枠は同じ牌とみなす。検証用の写真で決めた（隣り合う牌どうしは、まずここまで重ならない）
+
+
+def nms(boxes, scores, iou=NMS_IOU):
     """アプリの TileRecognizer.nms と同じ手順。boxes は xyxy"""
     order = scores.argsort(descending=True)
     boxes, keep = boxes[order], []
@@ -107,7 +110,7 @@ def nms(boxes, scores, iou=0.7):
     return order[keep]
 
 
-def decode(raw, thr=0.35, iou=0.7):
+def decode(raw, thr=0.35, iou=NMS_IOU):
     """ForApp の出力1枚分 [5, N] → 枠（xyxy）と自信度"""
     r = raw[:, raw[4] >= thr]
     b = torch.stack([r[0] - r[2] / 2, r[1] - r[3] / 2, r[0] + r[2] / 2, r[1] + r[3] / 2], 1)

@@ -79,6 +79,11 @@ class DetectorTests(unittest.TestCase):
             seen += len(b)
         self.assertGreater(seen, 20)
 
+    def test_duplicate_boxes_are_removed(self):
+        # 同じ牌に付いた大小の枠（重なり 0.64）は1つにし、斜めに並んだ隣の牌（重なり 0.33）は残す
+        raw = torch.tensor([[50, 50, 100, 100, .9], [50, 50, 80, 80, .6], [100, 50, 100, 100, .8]], dtype=torch.float32).T
+        self.assertEqual([round(v, 1) for v in decode(raw)[1].tolist()], [.9, .8])
+
 
 if __name__ == "__main__":
     unittest.main()

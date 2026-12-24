@@ -1,4 +1,4 @@
-"""検出の成績を、アプリと同じ条件（自信度 0.35 以上、NMS 0.7、1024×576 の灰色の余白つき）で測る。
+"""検出の成績を、アプリと同じ条件（自信度 0.35 以上、NMS 0.5、1024×576 の灰色の余白つき）で測る。
 
   python tools/tile-detector/evaluate.py --split C:/mahjong_Daidakun/data/tile-split.json --weights best.pt
 正解の枠と IoU 0.5 以上で重なれば「見つけた」とする。
