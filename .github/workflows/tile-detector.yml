@@ -1,0 +1,23 @@
+# 牌の検出の道具の試験と、Core ML へ変換できるかの確認（学習していない重みで行う）
+name: tile-detector
+on:
+  push:
+    paths: ["tools/tile-detector/**", ".github/workflows/tile-detector.yml"]
+  pull_request:
+    paths: ["tools/tile-detector/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: |
+          pip install --quiet torch==2.7.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "numpy<2.3.6" coremltools opencv-python-headless psutil
+      - run: python tools/tile-detector/test_detector.py -v
+      - run: python tools/tile-detector/export.py --out build/model/Tile

@@ -1,0 +1,23 @@
+# 打牌の判断（Core）の試験
+name: core-test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift test --package-path Core
+  bench:
+    # 判断の速さ。9割の手が50ミリ秒以内でなければ失敗
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    steps:
+      - uses: actions/checkout@v5
+      - run: swift build -c release --package-path Core --product DaiuchiBench
+      - run: swift run -c release --skip-build --package-path Core DaiuchiBench Core/Tests/DaiuchiCoreTests/Fixtures/ver1_cases.json 50

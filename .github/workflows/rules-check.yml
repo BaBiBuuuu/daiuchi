@@ -1,0 +1,37 @@
+# 役と点数の計算（Core の Rules/）を、MIT の Python 版 mahjong と照合する（docs/design/rules-scoring.md 4章）
+# 1つのジョブの中で、手を作る → Python 版の答え → Swift 版の答え → 比較、まで終える。成果物は残さない。
+name: rules-check
+on:
+  push:
+    paths:
+      - "Core/Package.swift"
+      - "Core/Sources/DaiuchiCore/Rules/**"
+      - "Core/Sources/DaiuchiCore/Tile*.swift"
+      - "Core/Sources/DaiuchiRulesCheck/**"
+      - "tools/rules-reference/**"
+      - ".github/workflows/rules-check.yml"
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 乱数の種
+        default: "20261224"
+      count:
+        description: 手の数
+        default: "100000"
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    container: swift:6.2
+    env:
+      SEED: ${{ inputs.seed || '20261224' }}
+      COUNT: ${{ inputs.count || '100000' }}
+    steps:
+      - uses: actions/checkout@v5
+      - run: apt-get update -qq && apt-get install -y -qq python3-venv
+      - run: python3 -m venv /tmp/venv && /tmp/venv/bin/pip install --require-hashes --no-deps -r tools/rules-reference/requirements.txt
+      - run: swift build -c release --package-path Core --product DaiuchiRulesCheck
+      - run: /tmp/venv/bin/python tools/rules-reference/rules_reference.py generate /tmp/rules --count "$COUNT" --seed "$SEED"
+      - run: swift run -c release --skip-build --package-path Core DaiuchiRulesCheck /tmp/rules/cases.jsonl /tmp/rules/actual.jsonl
+      - run: /tmp/venv/bin/python tools/rules-reference/rules_reference.py compare /tmp/rules/expected.jsonl /tmp/rules/actual.jsonl /tmp/rules/cases.jsonl

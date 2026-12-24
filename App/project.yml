@@ -1,0 +1,69 @@
+# XcodeGen の設定（design/build-ci.md 4章）
+#   xcodegen generate --spec App/project.yml
+name: Daiuchi
+options:
+  bundleIdPrefix: io.github.babibuuuu
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+packages:
+  DaiuchiCore:
+    path: ../Core
+targets:
+  Daiuchi:
+    type: application
+    platform: iOS
+    sources:
+      - Daiuchi
+      # 同梱する認識モデル（ビルドのときに CI がリリース bundled-model から取ってきて置く。リポジトリには入れない）
+      - path: BundledModel
+        type: folder
+        buildPhase: resources
+        optional: true
+    dependencies:
+      - package: DaiuchiCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.babibuuuu.daiuchi
+        PRODUCT_NAME: Daiuchi
+        MARKETING_VERSION: 0.6.0
+        CURRENT_PROJECT_VERSION: 1
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"            # AVFoundation のコールバックとの兼ね合いで、アプリは Swift 5 モード（Core は Swift 6）
+        CODE_SIGNING_ALLOWED: "NO"
+        GENERATE_INFOPLIST_FILE: "NO"
+    info:
+      path: Daiuchi/Info.plist
+      properties:
+        CFBundleDisplayName: 代打ちくん
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        DaiuchiCommit: $(DAIUCHI_COMMIT)
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationLandscapeRight]   # ホームインジケータが右（spec 3.1）
+        UIStatusBarHidden: true
+        NSCameraUsageDescription: 手牌を見て、捨てる牌を判断するために使います。映像は端末の外に送りません。
+        NSMicrophoneUsageDescription: 「代打ちくん、」で始まる声の指示を聞くために使います。音声は端末の外に送りません。
+        NSSpeechRecognitionUsageDescription: 声の指示を端末内で文字にするために使います。
+        NSFaceIDUsageDescription: デバッグ画面を開く前に、本人であることを確かめます。
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: false
+    scheme:
+      testTargets:
+        - DaiuchiUITests
+  # 画面の操作の試験（シミュレータで動かす。workflow ui-test）
+  DaiuchiUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - DaiuchiUITests
+    dependencies:
+      - target: Daiuchi
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.babibuuuu.daiuchi.uitests
+        GENERATE_INFOPLIST_FILE: "YES"
+        SWIFT_VERSION: "5.0"
+        CODE_SIGNING_ALLOWED: "NO"
+        TEST_TARGET_NAME: Daiuchi

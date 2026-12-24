@@ -1,0 +1,17 @@
+# 認識モデル、写真、ビルドの産物は入れない
+*.pt
+*.onnx
+*.mlmodel
+*.mlpackage/
+*.mlmodelc/
+*.tflite
+App/BundledModel/
+testdata/
+data/
+build/
+.build/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+__pycache__/
+.DS_Store

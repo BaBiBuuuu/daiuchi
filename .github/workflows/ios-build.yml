@@ -1,0 +1,28 @@
+# アプリがビルドできるかの確認（署名なし、認識モデルなし。配布物は作らない）
+name: ios-build
+on:
+  push:
+    paths: ["App/**", "Core/Sources/**", "Core/Package.swift", ".github/workflows/ios-build.yml"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - name: Xcode 26 を選ぶ
+        run: |
+          X=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1)
+          if [ -z "$X" ]; then echo "::error::Xcode 26 が入っていません"; exit 1; fi
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+      - run: brew install xcodegen
+      - run: xcodegen generate --spec App/project.yml
+      - run: |
+          xcodebuild -project App/Daiuchi.xcodeproj -scheme Daiuchi \
+            -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' \
+            DAIUCHI_COMMIT=${GITHUB_SHA::7} CODE_SIGNING_ALLOWED=NO \
+            SWIFT_ENABLE_EXPLICIT_MODULES=NO SWIFT_COMPILATION_MODE=singlefile build
