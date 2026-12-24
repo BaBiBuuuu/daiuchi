@@ -5,6 +5,7 @@ import numpy as np
 import torch
 
 from evaluate import letterbox, matches
+from synth import scene
 from model import STRIDES, ForApp, TileDetector, centers, decode, nms
 from train import assign, loss_fn
 
@@ -66,6 +67,17 @@ class DetectorTests(unittest.TestCase):
             a, b = loss_fn(net(x), bx)
             opt.zero_grad(); (a + 2 * b).backward(); opt.step()
         self.assertLess(2 * b.item() + a.item(), 0.4)
+
+    def test_synthetic_photo(self):
+        art = np.full((2, 128, 96, 3), 235, np.uint8)
+        seen = 0
+        for seed in range(6):
+            im, b = scene(seed, art)
+            h, w = im.shape[:2]
+            self.assertTrue(np.array_equal(im, scene(seed, art)[0]))   # 同じ種なら同じ写真
+            self.assertTrue((b[:, :2] >= 0).all() and (b[:, 2:] <= [w, h]).all() and (b[:, 2:] > b[:, :2]).all())
+            seen += len(b)
+        self.assertGreater(seen, 20)
 
 
 if __name__ == "__main__":
