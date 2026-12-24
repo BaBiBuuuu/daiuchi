@@ -20,6 +20,7 @@ jobs:
           sudo xcode-select -s "$X"
           xcodebuild -version
       - run: brew install xcodegen
+      - run: mkdir -p App/BundledModel   # 認識モデルは入れない。空のフォルダがないとビルドできない
       - run: xcodegen generate --spec App/project.yml
       - run: |
           xcodebuild -project App/Daiuchi.xcodeproj -scheme Daiuchi \

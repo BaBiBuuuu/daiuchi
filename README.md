@@ -12,6 +12,7 @@
 
 ```sh
 swift test --package-path Core
+mkdir -p App/BundledModel   # 認識モデルの置き場所（空でよい）
 xcodegen generate --spec App/project.yml
 ```
 
