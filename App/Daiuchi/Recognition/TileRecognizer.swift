@@ -283,7 +283,12 @@ private struct MultiArrayReader {
     subscript(_ i: Int, _ j: Int, _ k: Int) -> Float {
         let off = i * strides[0] + j * strides[1] + k * strides[2]
         if isHalf {
+            #if os(macOS) && arch(x86_64)
+            // Intel の Mac には Float16 がない。CI の試験だけで通る道で、試験のモデルの出力は32ビット
+            fatalError("Intel の Mac では16ビットの出力を読めません")
+            #else
             return Float(base.assumingMemoryBound(to: Float16.self)[off])
+            #endif
         }
         return base.assumingMemoryBound(to: Float.self)[off]
     }
