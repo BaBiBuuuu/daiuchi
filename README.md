@@ -8,6 +8,8 @@
 | `App/` | アプリ本体（SwiftUI、iOS 26。プロジェクトは XcodeGen で作る） |
 | `Core/` | 打牌の判断、役と点数の計算、自前の AI（Swift パッケージ） |
 | `tools/tile-detector/` | 牌の検出モデルの学習・評価・変換の道具 |
+| `tools/tile-classifier/` | 牌の種類を見分けるモデルの変換の道具 |
+| `tools/recognition-test/` | アプリの認識のコードを Mac で試す道具 |
 | `tools/rules-reference/` | 役と点数の計算を Python 版と照合する道具 |
 
 ```sh

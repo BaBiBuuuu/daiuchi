@@ -1,0 +1,53 @@
+# 学習した重みを変換し、アプリと同じ認識のコードで実際の写真を読む。手動だけ。
+# 重みは下書きのリリースに一時的に置く。誰でも取れる成果物（artifact）には残さない。
+name: recognition
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "det.pt と cls.pt を置いた下書きのリリースのタグ"
+        required: true
+permissions:
+  contents: write   # 下書きのリリースは、書き込みの権限がないと見えない
+env:
+  GH_TOKEN: ${{ github.token }}
+  GH_REPO: ${{ github.repository }}
+  TAG: ${{ inputs.tag }}
+jobs:
+  convert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - run: |
+          pip install --quiet torch==2.7.0 torchvision==0.22.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install --quiet "numpy<2.3.6" coremltools opencv-python-headless psutil pillow
+      - run: gh release download "$TAG" -p '*.pt' -D build/weights
+      - run: python tools/tile-detector/export.py --weights build/weights/det.pt --out build/model/Tile
+      - run: python tools/tile-classifier/export.py --weights build/weights/cls.pt --detector build/model/Tile --out build/bundle/package
+      - run: python tools/tile-detector/photos.py --out build/bundle/camera
+      - run: |
+          python tools/tile-detector/look.py --weights build/weights/det.pt --images build/bundle/camera --out build/look
+          cp build/look/expected.json build/bundle/
+      - run: cd build/bundle && zip -qr ../bundle.zip . && gh release upload "$TAG" ../bundle.zip --clobber
+  read:
+    needs: convert
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          gh release download "$TAG" -p bundle.zip -D build
+          unzip -q build/bundle.zip -d build/bundle
+          mkdir -p build/app-model && cp build/bundle/package/manifest.json build/app-model/
+          for m in detector classifier; do xcrun coremlcompiler compile "build/bundle/package/$m.mlpackage" build/app-model; done
+          ls build/app-model
+      - name: アプリの認識のコードで読む
+        run: |
+          cp App/Daiuchi/Recognition/TileRecognizer.swift App/Daiuchi/Recognition/ModelStore.swift \
+             tools/recognition-test/Sources/RecognitionTest/
+          swift run -c release --package-path tools/recognition-test RecognitionTest \
+            build/app-model build/bundle/camera build/bundle/expected.json
