@@ -1,4 +1,5 @@
 # 学習した重みを変換し、アプリと同じ認識のコードで実際の写真を読む。手動だけ。
+# ipa を選ぶと、続けて同じモデルを入れたアプリの画面の試験と、実機で試すための署名なしの IPA 作りもする。
 # 重みは下書きのリリースに一時的に置く。誰でも取れる成果物（artifact）には残さない。
 name: recognition
 on:
@@ -7,6 +8,10 @@ on:
       tag:
         description: "det.pt と cls.pt を置いた下書きのリリースのタグ"
         required: true
+      ipa:
+        description: "モデルを入れた IPA も作る（置き場所は同じ下書きのリリース）"
+        type: boolean
+        default: false
 permissions:
   contents: write   # 下書きのリリースは、書き込みの権限がないと見えない
 env:
@@ -51,3 +56,65 @@ jobs:
              tools/recognition-test/Sources/RecognitionTest/
           swift run -c release --package-path tools/recognition-test RecognitionTest \
             build/app-model build/bundle/camera build/bundle/expected.json
+      - if: inputs.ipa
+        run: cd build/app-model && zip -qr ../app-model.zip . && gh release upload "$TAG" ../app-model.zip --clobber
+  ui:
+    needs: read
+    if: inputs.ipa
+    runs-on: macos-15-intel
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: モデルとプロジェクトを用意する
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          gh release download "$TAG" -p app-model.zip -D build
+          mkdir -p App/BundledModel && unzip -q build/app-model.zip -d App/BundledModel
+          brew install xcodegen && xcodegen generate --spec App/project.yml
+      - name: 画面の操作の試験
+        env:
+          TEST_RUNNER_EXPECT_MODEL: "自作の検出＋自作の分類"
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[(k,x) for k,v in d.items() if 'iOS-26' in k for x in v if x['name'].startswith('iPhone')]
+          c.sort(key=lambda t:t[0])
+          print(c[-1][1]['udid']); print(c[-1][0], c[-1][1]['name'], file=sys.stderr)")
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          for p in camera microphone; do xcrun simctl privacy "$UDID" grant $p io.github.babibuuuu.daiuchi || true; done
+          xcodebuild -project App/Daiuchi.xcodeproj -scheme Daiuchi -destination "id=$UDID" \
+            -resultBundlePath build/UITest.xcresult CODE_SIGNING_ALLOWED=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO \
+            test > build/ui.log 2>&1 || true
+          grep -E "error:|Test Case|モデルの表示|テンキーの表示|\*\* TEST" build/ui.log || tail -40 build/ui.log
+          grep -q "\*\* TEST SUCCEEDED \*\*" build/ui.log
+      - name: 画面写真を下書きのリリースに置く
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path build/UITest.xcresult --output-path build/shots
+          cd build && zip -qr shots.zip shots && gh release upload "$TAG" shots.zip --clobber
+  ipa:
+    needs: read
+    if: inputs.ipa
+    runs-on: macos-15-intel
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+      - name: モデルとプロジェクトを用意する
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          gh release download "$TAG" -p app-model.zip -D build
+          mkdir -p App/BundledModel && unzip -q build/app-model.zip -d App/BundledModel
+          brew install xcodegen && xcodegen generate --spec App/project.yml
+      - name: 署名なしでビルドして IPA にまとめる
+        run: |
+          xcodebuild -project App/Daiuchi.xcodeproj -scheme Daiuchi -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -archivePath build/Daiuchi.xcarchive \
+            CURRENT_PROJECT_VERSION=$((100 + GITHUB_RUN_NUMBER)) DAIUCHI_COMMIT=${GITHUB_SHA::7} \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            SWIFT_ENABLE_EXPLICIT_MODULES=NO SWIFT_COMPILATION_MODE=singlefile archive > build/ipa.log 2>&1 \
+            || { grep "error:" build/ipa.log; tail -30 build/ipa.log; exit 1; }
+          mkdir -p build/Payload && cp -R build/Daiuchi.xcarchive/Products/Applications/Daiuchi.app build/Payload/
+          cd build && zip -qry Daiuchi.ipa Payload && ls -l Daiuchi.ipa && lipo -archs Payload/Daiuchi.app/Daiuchi
+          gh release upload "$TAG" Daiuchi.ipa --clobber
