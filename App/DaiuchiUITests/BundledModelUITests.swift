@@ -17,7 +17,8 @@ final class BundledModelUITests: XCTestCase {
 
         app.buttons["設定"].tap()
         let row = text(app, name)
-        for _ in 0..<12 where !row.exists { app.swipeUp() }
+        // 速く送ると、目当ての行を通り過ぎてしまう
+        for _ in 0..<30 where !row.exists { app.swipeUp(velocity: .slow) }
         XCTAssertTrue(row.exists, "設定に「\(name)」が出ていない")
         print("モデルの表示:", row.label)
         XCTAssertFalse(text(app, "モデルを読み込めません").exists, "モデルの読み込みに失敗した")
