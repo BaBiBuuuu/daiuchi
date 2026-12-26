@@ -88,6 +88,7 @@ jobs:
             -resultBundlePath build/UITest.xcresult CODE_SIGNING_ALLOWED=NO SWIFT_ENABLE_EXPLICIT_MODULES=NO \
             test > build/ui.log 2>&1 || true
           grep -E "error:|Test Case|モデルの表示|テンキーの表示|\*\* TEST" build/ui.log || tail -40 build/ui.log
+          for f in ~/Library/Logs/DiagnosticReports/Daiuchi*; do [ -f "$f" ] && head -c 6000 "$f"; done   # 落ちたときの記録
           grep -q "\*\* TEST SUCCEEDED \*\*" build/ui.log
       - name: 画面写真を下書きのリリースに置く
         if: always()

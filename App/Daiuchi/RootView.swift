@@ -161,7 +161,7 @@ private struct StatusPanel: View {
     }
 
     private var mainText: String {
-        if !app.hasRecognizer { return "認識モデルがありません" }
+        if !app.hasRecognizer { return app.modelLoading ? "準備しています" : "認識モデルがありません" }
         let auto = app.settings.autoMode
         switch app.state.phase {
         case .haipai: return auto ? "配牌を待っています" : "配牌を撮影"
@@ -174,6 +174,7 @@ private struct StatusPanel: View {
     }
 
     private var subText: String {
+        if !app.hasRecognizer && app.modelLoading { return "牌を読む準備をしています。入れた直後は少し時間がかかります" }
         if !app.hasRecognizer { return "右上の歯車 → 認識モデル から読み込んでください" }
         if app.settings.autoMode {
             switch app.state.phase {

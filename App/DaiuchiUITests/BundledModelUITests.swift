@@ -11,7 +11,8 @@ final class BundledModelUITests: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         app.launch()
         XCTAssertTrue(app.buttons["設定"].waitForExistence(timeout: 20))
-        XCTAssertFalse(text(app, "認識モデルがありません").exists, "モデルが読み込まれていない")
+        // 読み込みは裏で行うので、終わるまで待つ（読めたら対局の案内に変わる）
+        XCTAssertTrue(text(app, "配牌を待っています").waitForExistence(timeout: 180), "モデルが読み込まれていない")
         XCTAssertFalse(text(app, "モデルを読み込めません").exists, "モデルの読み込みに失敗した")
 
         app.buttons["設定"].tap()

@@ -40,7 +40,13 @@ final class AutoProcessor {
 
     weak var capture: CaptureService?
     /// メインスレッドから設定する（読むのは自分のキュー）
-    var recognizer: TileRecognizer?
+    /// 画面の側で差し替え、解析の側で読むので、鍵で守る
+    var recognizer: TileRecognizer? {
+        get { recognizerLock.withLock { _recognizer } }
+        set { recognizerLock.withLock { _recognizer = newValue } }
+    }
+    private let recognizerLock = NSLock()
+    private var _recognizer: TileRecognizer?
     /// 手牌の領域（画面の左上を原点とした 0〜1 の矩形）
     var roi = CGRect(x: 0.05, y: 0.35, width: 0.9, height: 0.4)
     /// デバッグ表示：毎コマ分類して liveTiles に入れる（メインスレッドから設定する）

@@ -15,6 +15,8 @@ final class AppModel: ObservableObject {
     }
     @Published private(set) var models: [InstalledModel] = []
     @Published private(set) var modelError: String?
+    /// 認識モデルを裏で読み込んでいるあいだ true
+    @Published private(set) var modelLoading = false
     @Published private(set) var cameraError: String?
     @Published private(set) var busy = false
     /// デバッグ用：直前の撮影の認識結果と画像
@@ -51,6 +53,7 @@ final class AppModel: ObservableObject {
     private var history: [GameState] = []
     private let auto = AutoProcessor()
     private var repeatToken = 0
+    private var modelLoadToken = 0
     private var lastAutoMode: Bool?
     private let recognitionQueue = DispatchQueue(label: "daiuchi.recognize", qos: .userInitiated)
 
@@ -186,7 +189,11 @@ final class AppModel: ObservableObject {
 
     // MARK: - 認識モデル
 
+    /// 読み込みは裏で行い、画面を先に出す。入れた直後の初回は端末向けの準備で時間がかかり、
+    /// 起動の途中で待つと、応答がないとみなされて iOS に止められることがある（2026-12-27 の試験で起きた）。
     func loadRecognizer() {
+        modelLoadToken += 1
+        let token = modelLoadToken
         models = ModelStore.list()
         // 新しい同梱のモデルが入っていたら、一度だけそちらに切り替える（その後は選んだものを使う）
         if let b = models.first(where: \.isBundled) {
@@ -201,16 +208,27 @@ final class AppModel: ObservableObject {
             recognizer = nil
             auto.recognizer = nil
             modelError = nil
+            modelLoading = false
             return
         }
-        do {
-            let r = try TileRecognizer(model: m)
+        modelLoading = true
+        recognitionQueue.async { [weak self] in
+            let result = Result { try TileRecognizer(model: m) }
+            Task { @MainActor in self?.finishLoading(result, m, token) }
+        }
+    }
+
+    private func finishLoading(_ result: Result<TileRecognizer, Error>, _ m: InstalledModel, _ token: Int) {
+        guard token == modelLoadToken else { return }   // 待つあいだに別のモデルが選ばれた
+        modelLoading = false
+        switch result {
+        case let .success(r):
             r.detThreshold = Float(settings.detThreshold)
             recognizer = r
             auto.recognizer = r
             modelError = nil
             if settings.selectedModelID != m.id { settings.selectedModelID = m.id }
-        } catch {
+        case let .failure(error):
             recognizer = nil
             auto.recognizer = nil
             modelError = "モデルを読み込めません：\(error.localizedDescription)"
@@ -390,7 +408,7 @@ final class AppModel: ObservableObject {
     /// 自動モードでは手牌の領域を切り出して、予備モードではコマ全体で読む。
     func testRecognition() {
         guard !busy, let rec = recognizer else {
-            modelError = recognizer == nil ? "認識モデルが読み込まれていません" : modelError
+            modelError = recognizer == nil ? (modelLoading ? "認識モデルを準備しています" : "認識モデルが読み込まれていません") : modelError
             return
         }
         busy = true
